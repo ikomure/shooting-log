@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17202B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shooting Log">
+<title>Shooting Log</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 6px;background:var(--surface)}
+.brand{font-family:var(--num);font-weight:700;font-size:26px;letter-spacing:.04em;margin:0}
+.brand b{color:var(--accent)}
+#who{border:0;background:none;color:var(--muted);font-size:14px;padding:6px 0}
+#who.unset{color:var(--cold);font-weight:700}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px}
+.ctrl{background:var(--surface);padding:4px 14px 12px;border-bottom:1px solid var(--line)}
+.ctrl .inner{max-width:560px;margin:0 auto;display:grid;gap:8px}
+.daterow{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:4px}
+.daterow button{border:0;background:none;font-size:22px;color:var(--muted);height:40px}
+.daterow input{text-align:left;font-family:var(--num);font-size:18px;background:#F1F2F4;border-color:#E3E6EA}
+.segs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tally{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.tally div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}
+.tally div.on{border:1.5px solid var(--ink)}
+.tally .k{font-family:var(--num);font-size:12px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.tally .v{font-size:19px;font-weight:700;line-height:1.15}
+.tally .p{font-size:13px;color:var(--muted)}
+.hint{font-size:13px;color:var(--muted);margin:8px 2px 0}
+.status{text-align:center;font-size:14px;color:var(--muted);margin:10px 0 0}
+.status.ok b{color:var(--hot)}
+.status.warn{color:#8a6116}
+.notice{border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;line-height:1.5}
+.notice.warn{background:#FBF1DD;border:1px solid #EBD3A0;color:#6b4c12}
+.notice.info{background:#E5EEF8;border:1px solid #C3D6EC;color:#1f4a78}
+.notice button{border:0;background:rgba(255,255,255,.75);border-radius:6px;padding:3px 8px;margin:4px 6px 0 0;font-weight:700;font-size:13px;color:inherit}
+h2.sec{font-size:15px;margin:18px 2px 8px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.hist button{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--grid);background:none;padding:11px 4px;font-size:14px}
+.hero{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:end;margin-bottom:12px}
+.hero .lab{grid-column:1/-1;font-size:12px;color:var(--muted);font-weight:700}
+.hero .big{font-family:var(--num);font-size:40px;font-weight:700;line-height:1}
+.hero .side{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;color:var(--muted);gap:2px}
+.hero .side b{color:var(--ink);font-family:var(--num);font-size:15px}
+.delta{font-family:var(--num);font-weight:700;font-size:14px;color:var(--muted)}
+.delta.up{color:var(--hot)} .delta.down{color:var(--cold)}
+.card + .card{margin-top:12px}
+.card h3{font-size:14px;margin:0 0 6px}
+details summary{cursor:pointer;font-weight:700;font-size:14px}
+.field{margin-bottom:12px}
+.small{font-size:12.5px;color:var(--muted);line-height:1.6}
+.namebox{display:grid;grid-template-columns:1fr auto;gap:8px}
+textarea{min-height:90px;font-size:12px;font-family:ui-monospace,monospace}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs button{border:0;background:none;padding:8px 0 7px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;color:var(--muted)}
+nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button[aria-selected="true"]{color:var(--accent)}
+
+/* シート */
+.scrim{position:fixed;inset:0;background:rgba(15,20,28,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px;max-height:92vh;overflow:auto}
+.sheet h3{margin:0;font-size:18px}
+.sheet .sub{font-size:13px;color:var(--muted)}
+.sheet .bigv{display:flex;align-items:baseline;gap:12px;justify-content:center}
+.sheet .bigv .frac{font-family:var(--num);font-size:44px;font-weight:700}
+.sheet .bigv .pct{font-family:var(--num);font-size:22px;color:var(--muted)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quick button{border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:700;color:#fff}
+.quick .make{background:var(--hot)} .quick .miss{background:#5c6672}
+.counter{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.counter .box span{display:block;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.stepper{display:grid;grid-template-columns:44px 1fr 44px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stepper button{border:0;background:#F1F2F4;font-size:22px}
+.stepper input{border:0;border-radius:0;text-align:center;font-family:var(--num);font-size:22px;font-weight:700;padding:8px 0}
+.presets{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.presets button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:5px 11px;font-family:var(--num);font-weight:700;font-size:15px}
+.err{color:var(--cold);font-size:13px;margin:0;min-height:1em}
+.actions{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+pre.report{background:#F5F6F8;border-radius:10px;padding:10px 12px;font-size:12.5px;white-space:pre-wrap;margin:0;max-height:34vh;overflow:auto;line-height:1.55}
+.sendstate{font-size:13.5px;border-radius:9px;padding:9px 11px;line-height:1.5}
+.sendstate.ok{background:#DDEFE4;color:#1e5a37}
+.sendstate.ng{background:#F4DCDC;color:#7d2323}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">SHOOTING <b>LOG</b></h1>
+  <button id="who" type="button">選手名未設定</button>
+</header>
+
+<div class="ctrl" id="ctrl">
+  <div class="inner">
+    <div class="daterow">
+      <button id="prevDay" aria-label="前の日">‹</button>
+      <input type="date" id="date" aria-label="日付">
+      <button id="nextDay" aria-label="次の日">›</button>
+    </div>
+    <div class="segs">
+      <div class="seg orange" id="sessSeg"><button data-sess="練習">練習</button><button data-sess="自主練">自主練</button></div>
+      <div class="seg" id="modeSeg"><button class="en" data-mode="Spot">SPOT</button><button class="en" data-mode="Moving">MOVING</button></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <!-- 記録 -->
+  <section id="v-record">
+    <div id="notices"></div>
+    <div class="tally" id="dayTally"></div>
+    <div class="card">
+      <svg class="court" id="court" viewBox="-14 -6 178 124" aria-label="コート図"></svg>
+      <p class="hint">スポットをタップして「成功 / 本数」を入力</p>
+    </div>
+    <div class="legend" id="legend"></div>
+    <button class="btn primary block" id="reportBtn">管理者に報告</button>
+    <p class="status" id="reportStatus"></p>
+  </section>
+
+  <!-- 集計 -->
+  <section id="v-stats" hidden>
+    <div class="row2">
+      <select id="period" aria-label="期間"><option value="day">選択日のみ</option><option value="7" selected>直近7日</option><option value="30">直近30日</option><option value="all">全期間</option></select>
+      <select id="statSess" aria-label="区分"><option value="all">練習+自主練</option><option value="練習">練習のみ</option><option value="自主練">自主練のみ</option></select>
+    </div>
+    <div class="seg" id="statSeg" style="margin-bottom:10px"><button class="en" data-m="Spot">SPOT</button><button class="en" data-m="Moving">MOVING</button><button class="en" data-m="Total">TOTAL</button></div>
+    <div class="tally" id="statTally"></div>
+    <div class="card"><svg class="court" id="statCourt" viewBox="-14 -6 178 124" aria-label="期間のコート図"></svg></div>
+    <div class="card"><table class="t" id="statTable"></table></div>
+    <h2 class="sec">記録した日(タップでその日を開く)</h2>
+    <div class="card hist" id="hist"></div>
+  </section>
+
+  <!-- グラフ -->
+  <section id="v-graph" hidden>
+    <div class="row3">
+      <select id="gPeriod" aria-label="期間"><option value="7">7日</option><option value="14" selected>14日</option><option value="30">30日</option><option value="all">全期間</option></select>
+      <select id="gSess" aria-label="区分"><option value="all">両方</option><option value="練習">練習</option><option value="自主練">自主練</option></select>
+      <select id="gZone" aria-label="ゾーン"><option value="ALL">全ゾーン</option><option value="3P">3P</option><option value="MID">2P</option><option value="FT">FT</option></select>
+    </div>
+    <div class="card hero" id="gHero"></div>
+    <div class="card"><h3>成功率の推移</h3>
+      <div class="keys"><span><i class="sw" style="background:var(--s-spot)"></i>Spot</span><span><i class="sw" style="background:var(--s-move)"></i>Moving</span><span><i class="sw" style="background:var(--muted)"></i>Total</span></div>
+      <div class="chart" id="gTrend"></div></div>
+    <div class="card"><h3>本数</h3><div class="chart" id="gVol"></div></div>
+    <div class="card"><h3>スポット別成功率 <span class="small">(緑の線=好調ライン)</span></h3>
+      <div class="seg" id="gSpotSeg" style="margin:6px 0"><button class="en" data-m="Spot">SPOT</button><button class="en" data-m="Moving">MOVING</button><button class="en" data-m="Total">TOTAL</button></div>
+      <div class="bars" id="gSpots"></div></div>
+    <div class="card"><table class="t" id="gTable"></table></div>
+  </section>
+
+  <!-- 設定 -->
+  <section id="v-settings" hidden>
+    <div class="card">
+      <h3>選手名</h3>
+      <div class="field" id="rosterField">
+        <label class="lab" for="rosterSel">名簿から選ぶ</label>
+        <div class="namebox"><select id="rosterSel"></select><button class="btn" id="rosterReload" type="button">名簿を更新</button></div>
+        <p class="small" id="rosterMsg"></p>
+      </div>
+      <div class="field" id="manualField">
+        <label class="lab" for="playerManual">名前を入力(フルネーム・スペースなし 例:福大太郎)</label>
+        <input id="playerManual" autocomplete="name">
+      </div>
+      <button class="btn primary block" id="saveName">保存</button>
+    </div>
+
+    <div class="card">
+      <h3>バックアップ(機種変更・旧アプリからの引っ越し)</h3>
+      <p class="small">「書き出し」でコピーされた文字を、新しいスマホのこの欄に貼り付けて「読み込み」。旧版アプリで書き出したデータも読み込めます。</p>
+      <textarea id="backup" placeholder="ここに貼り付け"></textarea>
+      <div class="row2" style="margin-top:8px;margin-bottom:0"><button class="btn" id="exportBtn">書き出し</button><button class="btn" id="importBtn">読み込み</button></div>
+      <p class="small" id="backupMsg"></p>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>管理者向け設定</summary>
+        <div class="field" style="margin-top:10px">
+          <label class="lab" for="endpoint">送信先URL(Apps Script の /exec)</label>
+          <input id="endpoint" placeholder="https://script.google.com/macros/s/…/exec">
+          <p class="small">通常は変更不要です。</p>
+        </div>
+        <div class="row2" style="margin-bottom:0"><button class="btn" id="saveEp">URLを保存</button><button class="btn danger" id="wipeBtn">全データ削除</button></div>
+      </details>
+    </div>
+    <p class="small" style="text-align:center;margin-top:16px">FU Shooting Log v2</p>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="画面切り替え">
+  <button data-tab="record"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v5a4 4 0 0 0 8 0V3"/></svg>記録</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V10M12 16V5M17 16v-4"/></svg>集計</button>
+  <button data-tab="graph"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><circle cx="20" cy="6" r="1.2"/></svg>グラフ</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>設定</button>
+</nav>
+<div id="layer"></div>
+
+<script src="shared.js"></script>
+<script>
+(() => {
+"use strict";
+const {SPOTS, ZONES, MODES, SESS, pad, todayStr, addDays, jpDate, pctStr, esc, normName, spotsFor, emptyPer, total,
+       apiGet, apiPost, friendlyError, toast, copy, drawCourt, legendHTML, trendChart, volChart, spotBars} = FU;
+const KEY = "fushotlog.v2";
+const $ = id => document.getElementById(id);
+
+/* ===== データ ===== */
+let db = load();
+let curDate = todayStr(), curMode = "Spot", curSess = "練習", statMode = "Total", gSpotMode = "Total", tab = "record";
+
+function blank(){ return {player:"", endpoint:"", roster:[], days:{}}; }
+function load(){
+  try{
+    let s = localStorage.getItem(KEY);
+    if(!s) s = localStorage.getItem("shotlog.v1");     // 同じ場所で旧版を使っていた場合
+    if(s){ const o = Object.assign(blank(), JSON.parse(s)); migrate(o.days); if(!Array.isArray(o.roster)) o.roster=[]; return o; }
+  }catch(e){}
+  return blank();
+}
+function migrate(days){
+  Object.values(days||{}).forEach(d => {
+    if(d.Spot || d.Moving){ d["練習"] = {Spot:d.Spot||{}, Moving:d.Moving||{}}; delete d.Spot; delete d.Moving; }
+    SESS.forEach(k => { if(!d[k]) d[k] = {Spot:{}, Moving:{}}; MODES.forEach(md=>{ if(!d[k][md]) d[k][md]={}; }); });
+    if(d.updatedAt==null) d.updatedAt = 0; if(d.reportedAt==null) d.reportedAt = 0;
+  });
+  return days;
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ toast("保存できませんでした(端末の容量を確認)"); } }
+function endpoint(){ return (db.endpoint || FU.DEFAULT_ENDPOINT || "").trim(); }
+function newDay(){ return migrate({x:{updatedAt:0, reportedAt:0}}).x; }
+function get(ds, sess, mode, id){ const d=db.days[ds]; return d && d[sess] && d[sess][mode][id] || null; }
+function hasData(d){ return !!d && SESS.some(k => d[k] && (Object.keys(d[k].Spot).length || Object.keys(d[k].Moving).length)); }
+function needsReport(d){ return !!d && (hasData(d) ? (!d.reportedAt || d.updatedAt > d.reportedAt) : (d.reportedAt && d.updatedAt > d.reportedAt)); }
+function setVal(ds, sess, mode, id, m, a){
+  if(!db.days[ds]) db.days[ds] = newDay();
+  const d = db.days[ds];
+  if(a>0) d[sess][mode][id] = [m,a]; else delete d[sess][mode][id];
+  d.updatedAt = Date.now();
+  if(!hasData(d) && !d.reportedAt) delete db.days[ds];
+  save();
+}
+function sumOver(dates, mode, sess){
+  const per = emptyPer();
+  const modes = mode==="Total" ? MODES : [mode];
+  const sessions = !sess || sess==="all" ? SESS : [sess];
+  dates.forEach(ds => { const d=db.days[ds]; if(!d) return;
+    sessions.forEach(k => { if(d[k]) modes.forEach(md => Object.entries(d[k][md]||{}).forEach(([id,[m,a]]) => { if(per[id]){ per[id][0]+=m; per[id][1]+=a; } })); });
+  });
+  return per;
+}
+function tallyHTML(P, on){
+  return ["Spot","Moving","Total"].map(k => { const [m,a] = total(P[k]);
+    return `<div class="${k===on?"on":""}"><span class="k">${k.toUpperCase()}</span><span class="v num">${m}/${a}</span><span class="p num">${pctStr(m,a)}</span></div>`; }).join("");
+}
+
+/* ===== 記録 ===== */
+function renderRecord(){
+  document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode===curMode));
+  document.querySelectorAll("#sessSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sess===curSess));
+  const d = db.days[curDate];
+  const vals = {}; spotsFor(curMode).forEach(s => { const v=get(curDate,curSess,curMode,s.id); if(v) vals[s.id]=v; });
+  drawCourt($("court"), vals, curMode, true);
+  const P = {Spot:sumOver([curDate],"Spot",curSess), Moving:sumOver([curDate],"Moving",curSess), Total:sumOver([curDate],"Total",curSess)};
+  $("dayTally").innerHTML = tallyHTML(P, curMode);
+  $("legend").innerHTML = legendHTML();
+  $("reportBtn").disabled = !(hasData(d) || needsReport(d));
+  const st = $("reportStatus"); st.className = "status";
+  if(d && d.reportedAt){
+    const t = new Date(d.reportedAt);
+    if(d.updatedAt > d.reportedAt){ st.className="status warn"; st.innerHTML = `<b>報告後に変更あり</b> ・ もう一度報告してください`; }
+    else { st.className="status ok"; st.innerHTML = `<b>✓ 報告済み</b>(スプレッドシート保存確認済) ・ ${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}`; }
+  } else st.textContent = hasData(d) ? "未報告" : "この日の記録はまだありません";
+  renderNotices();
+}
+function renderNotices(){
+  let h = "";
+  if(!db.player) h += `<div class="notice info"><b>最初に「設定」で自分の名前を選んでください。</b><br><button data-go="settings">設定を開く</button></div>`;
+  const pend = Object.keys(db.days).filter(ds => ds < todayStr() && ds !== curDate && needsReport(db.days[ds])).sort();
+  if(pend.length) h += `<div class="notice warn"><b>未報告の日があります</b>(タップで開いて報告)<br>${pend.slice(-6).map(ds=>`<button data-d="${ds}">${jpDate(ds)}</button>`).join("")}${pend.length>6?` ほか${pend.length-6}日`:""}</div>`;
+  $("notices").innerHTML = h;
+}
+
+/* ===== 入力シート ===== */
+function openInput(id){
+  const s = SPOTS.find(x=>x.id===id);
+  const v = get(curDate, curSess, curMode, id) || [0,0];
+  let m=v[0], a=v[1];
+  $("layer").innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <div><h3 id="sh-t">${s.name}</h3><div class="sub">${jpDate(curDate)} ・ ${curSess} ・ ${curMode} ・ ${ZONES[s.zone].label}</div></div>
+    <div class="bigv"><span class="frac" id="bf"></span><span class="pct" id="bp"></span></div>
+    <div class="quick"><button class="make" id="qMake">成功 +1</button><button class="miss" id="qMiss">失敗 +1</button></div>
+    <div class="counter">
+      <div class="box"><span>成功</span><div class="stepper"><button data-t="m" data-d="-1" aria-label="成功を減らす">−</button><input id="inM" type="number" inputmode="numeric" min="0"><button data-t="m" data-d="1" aria-label="成功を増やす">+</button></div></div>
+      <div class="box"><span>本数</span><div class="stepper"><button data-t="a" data-d="-1" aria-label="本数を減らす">−</button><input id="inA" type="number" inputmode="numeric" min="0"><button data-t="a" data-d="1" aria-label="本数を増やす">+</button></div></div>
+    </div>
+    <div class="presets">本数: ${[10,20,25,50,100].map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>
+    <p class="err" id="inErr"></p>
+    <div class="actions"><button class="btn" id="inClear">クリア</button><button class="btn primary" id="inSave">保存</button></div>
+  </div></div>`;
+  const inM=$("inM"), inA=$("inA");
+  const sync = fromInputs => {
+    if(fromInputs){ m = Math.max(0, parseInt(inM.value)||0); a = Math.max(0, parseInt(inA.value)||0); }
+    else { inM.value = m; inA.value = a; }
+    $("bf").textContent = `${m}/${a}`; $("bp").textContent = pctStr(m,a);
+    $("inErr").textContent = m>a ? "成功数が本数を超えています" : "";
+    $("inSave").disabled = m>a;
+  };
+  sync(false);
+  inM.addEventListener("input",()=>sync(true)); inA.addEventListener("input",()=>sync(true));
+  document.querySelectorAll("#layer .stepper button").forEach(b=>b.onclick=()=>{ const dd=+b.dataset.d; if(b.dataset.t==="m") m=Math.max(0,m+dd); else a=Math.max(0,a+dd); sync(false); });
+  document.querySelectorAll("#layer .presets button").forEach(b=>b.onclick=()=>{ a=+b.dataset.n; sync(false); });
+  $("qMake").onclick=()=>{ m++; a++; sync(false); };
+  $("qMiss").onclick=()=>{ a++; sync(false); };
+  $("inClear").onclick=()=>{ m=0; a=0; sync(false); };
+  $("inSave").onclick=()=>{ if(m>a) return; setVal(curDate,curSess,curMode,id,m,a); closeLayer(); renderAll(); toast(a?`${s.name} ${m}/${a} を保存`:`${s.name} を消去`); };
+  $("scrim").onclick=e=>{ if(e.target.id==="scrim") closeLayer(); };
+}
+function closeLayer(){ $("layer").innerHTML=""; }
+document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeLayer(); });
+
+/* ===== 報告 ===== */
+function reportPayload(ds){
+  const d = db.days[ds] || newDay(); const rows=[];
+  SESS.forEach(k => MODES.forEach(md => spotsFor(md).forEach(s => { const v=d[k][md][s.id]; if(v) rows.push({session:k, mode:md, spot:s.id, made:v[0], att:v[1]}); })));
+  return {v:2, player:db.player, date:ds, sentAt:new Date().toISOString(), rows};
+}
+function reportText(ds){
+  const lines = [`【シューティング報告】`, `選手:${db.player||"(未設定)"}`, `日付:${ds} ${jpDate(ds).slice(-3)}`];
+  const used = SESS.filter(k => total(sumOver([ds],"Total",k))[1]);
+  if(!used.length) lines.push("", "(記録なし:この日の報告を取り消します)");
+  used.forEach(k => {
+    lines.push(``, `【${k}】`);
+    [...MODES,"Total"].forEach(md => {
+      const per = sumOver([ds], md, k); const [m,a]=total(per); if(!a) return;
+      lines.push(`■${md} ${m}/${a} (${pctStr(m,a)})`);
+      if(md!=="Total") spotsFor(md).forEach(s=>{ const [x,y]=per[s.id]; if(y) lines.push(`  ${s.name} ${x}/${y} (${pctStr(x,y)})`); });
+      else Object.keys(ZONES).forEach(z=>{ const [x,y]=total(per,s=>s.zone===z); if(y) lines.push(`  ${ZONES[z].label} ${x}/${y} (${pctStr(x,y)})`); });
+    });
+  });
+  if(used.length > 1){ const [m,a]=total(sumOver([ds],"Total","all")); lines.push(``, `【練習+自主練 合計】${m}/${a} (${pctStr(m,a)})`); }
+  return lines.join("\n");
+}
+function openReport(){
+  const ds = curDate, ep = endpoint();
+  $("layer").innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rp-t">
+    <div><h3 id="rp-t">管理者に報告</h3><div class="sub">${jpDate(ds)} の練習・自主練をまとめて送信します</div></div>
+    <div class="sub">選手名:<b style="color:var(--ink)">${db.player?esc(db.player):"未設定"}</b>${db.player?"":` <button class="btn" id="rpGo" style="padding:4px 10px">設定で選ぶ</button>`}</div>
+    <pre class="report" id="rpText"></pre>
+    <div class="sendstate" id="rpState" hidden></div>
+    <div class="actions"><button class="btn" id="rpCopy">コピー</button><button class="btn primary" id="rpSend">${ep?"送信":"送信先が未設定"}</button></div>
+    ${ep?"":`<p class="sub" style="margin:0">送信先が未設定です。「コピー」してLINE等で送ってください。</p>`}
+  </div></div>`;
+  $("rpText").textContent = reportText(ds);
+  const stateBox = (cls, html) => { const b=$("rpState"); b.hidden=false; b.className="sendstate "+cls; b.innerHTML=html; };
+  if(!db.player){ $("rpSend").disabled = true; $("rpGo").onclick=()=>{ closeLayer(); showTab("settings"); }; }
+  if(!ep) $("rpSend").disabled = true;
+  $("rpCopy").onclick = async () => { const ok = await copy($("rpText").textContent, $("rpText")); toast(ok ? "コピーしました" : "テキストを選択しました。長押しでコピーしてください"); };
+  $("rpSend").onclick = async () => {
+    const btn = $("rpSend"); btn.disabled = true; btn.textContent = "送信中…";
+    stateBox("", "送信中です。画面を閉じずにお待ちください…");
+    const payload = reportPayload(ds);
+    try{
+      const j = await apiPost(ep, payload);
+      if(j.saved !== payload.rows.length) throw new Error(`一部が保存されませんでした(${j.saved}/${payload.rows.length}件)。数字を確認して再送信してください。`);
+      const d = db.days[ds]; if(d){ d.reportedAt = Math.max(Date.now(), d.updatedAt+1); if(!hasData(d)) delete db.days[ds]; save(); }
+      closeLayer(); renderAll();
+      toast(j.known===false ? "送信しました。ただし名簿にない名前です。設定を確認してください" : "報告を送信しました ✓");
+    }catch(e){
+      stateBox("ng", `<b>送信できませんでした。</b><br>${esc(friendlyError(e))}<br>うまくいかない場合は「コピー」してLINEで送ってください。`);
+      btn.disabled = false; btn.textContent = "再送信";
+    }
+  };
+  $("scrim").onclick=e=>{ if(e.target.id==="scrim") closeLayer(); };
+}
+
+/* ===== 集計 ===== */
+function periodDates(p){
+  const all = Object.keys(db.days).sort();
+  if(p==="all") return all.filter(d=>d<=curDate);
+  if(p==="day") return [curDate];
+  const from = addDays(curDate, -(+p-1));
+  return all.filter(d => d>=from && d<=curDate);
+}
+const cell = (m,a) => a ? `<span class="m">${m}/${a}</span><span class="p">${pctStr(m,a)}</span>` : `<span class="p">—</span>`;
+function renderStats(){
+  document.querySelectorAll("#statSeg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m===statMode));
+  const dates = periodDates($("period").value), ss = $("statSess").value;
+  const P = {Spot:sumOver(dates,"Spot",ss), Moving:sumOver(dates,"Moving",ss), Total:sumOver(dates,"Total",ss)};
+  $("statTally").innerHTML = tallyHTML(P, statMode);
+  const vals={}; SPOTS.forEach(s=>{ if(P[statMode][s.id][1]) vals[s.id]=P[statMode][s.id]; });
+  drawCourt($("statCourt"), vals, statMode==="Moving"?"Moving":"Spot", false);
+  let h = `<thead><tr><th>スポット</th><th>Spot</th><th>Moving</th><th>Total</th></tr></thead><tbody>`;
+  Object.keys(ZONES).forEach(z=>{
+    SPOTS.filter(s=>s.zone===z).forEach(s=>{
+      h += `<tr><td><span class="zone">${ZONES[z].label}</span>${s.name}</td>` + ["Spot","Moving","Total"].map(k=>`<td>${s.spotOnly&&k==="Moving"?'<span class="p">—</span>':cell(...P[k][s.id])}</td>`).join("") + `</tr>`;
+    });
+    h += `<tr class="sub"><td>${ZONES[z].label} 計</td>` + ["Spot","Moving","Total"].map(k=>`<td>${cell(...total(P[k],s=>s.zone===z))}</td>`).join("") + `</tr>`;
+  });
+  h += `<tr class="grand"><td>合計</td>` + ["Spot","Moving","Total"].map(k=>`<td>${cell(...total(P[k]))}</td>`).join("") + `</tr></tbody>`;
+  $("statTable").innerHTML = h;
+  const days = Object.keys(db.days).sort().reverse();
+  $("hist").innerHTML = days.length ? days.map(ds=>{
+    const d=db.days[ds]; const [m,a]=total(sumOver([ds],"Total"));
+    const pill = d.reportedAt ? (d.updatedAt>d.reportedAt?`<span class="pill chg">要再報告</span>`:`<span class="pill ok">報告済</span>`) : `<span class="pill no">未報告</span>`;
+    return `<button data-d="${ds}"><span>${ds.slice(0,4)}/${jpDate(ds)}</span><span class="num" style="font-weight:700">${m}/${a} <span style="color:var(--muted);font-weight:500">${pctStr(m,a)}</span></span>${pill}</button>`;
+  }).join("") : `<p class="hint">記録はまだありません。「記録」タブのコート図から入力してください。</p>`;
+}
+
+/* ===== グラフ ===== */
+function zoneOk(s){ const z=$("gZone").value; return z==="ALL" || s.zone===z; }
+function zoneTotal(dates, mode){ return total(sumOver(dates, mode, $("gSess").value), zoneOk); }
+function rangeDates(period, end){
+  const all = Object.keys(db.days).sort().filter(d=>d<=end);
+  if(period==="all") return all;
+  const from = addDays(end, -(+period-1));
+  return all.filter(d=>d>=from);
+}
+function renderGraph(){
+  const period = $("gPeriod").value;
+  const dates = rangeDates(period, curDate).filter(ds => zoneTotal([ds],"Total")[1] > 0);
+  const [tm,ta] = zoneTotal(dates,"Total"), [sm,sa]=zoneTotal(dates,"Spot"), [mm,ma]=zoneTotal(dates,"Moving");
+  let delta = "";
+  if(period!=="all" && ta){
+    const [pm,pa] = zoneTotal(rangeDates(period, addDays(curDate, -(+period))), "Total");
+    if(pa){ const d = (tm/ta - pm/pa)*100; const cls = d>0.05?"up":d<-0.05?"down":""; delta = `<span class="delta ${cls}">${d>0?"▲":d<0?"▼":"±"}${Math.abs(d).toFixed(1)}pt</span> <span class="small">前の${period}日間比</span>`; }
+  }
+  const zl = {ALL:"全ゾーン","3P":"3P",MID:"2P",FT:"フリースロー"}[$("gZone").value];
+  $("gHero").innerHTML = ta ? `<span class="lab">Total 成功率 ・ ${zl} ・ ${dates.length}日</span>
+    <div><div class="big">${pctStr(tm,ta)}</div><div>${delta}</div></div>
+    <div class="side"><span>Spot <b>${pctStr(sm,sa)}</b></span><span>Moving <b>${pctStr(mm,ma)}</b></span><span class="num">${tm}/${ta}本</span></div>`
+    : `<span class="lab">Total 成功率</span><div class="empty" style="grid-column:1/-1">この期間の記録はありません</div>`;
+  const ser = [
+    {key:"Spot", color:"var(--s-spot)", vals:dates.map(d=>zoneTotal([d],"Spot"))},
+    {key:"Moving", color:"var(--s-move)", vals:dates.map(d=>zoneTotal([d],"Moving"))},
+    {key:"Total", color:"var(--muted)", dash:"4 3", vals:dates.map(d=>zoneTotal([d],"Total"))},
+  ];
+  trendChart($("gTrend"), dates, ser);
+  volChart($("gVol"), dates, ser[0].vals.map(v=>v[1]), ser[1].vals.map(v=>v[1]));
+  document.querySelectorAll("#gSpotSeg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.m===gSpotMode));
+  if(dates.length) spotBars($("gSpots"), sumOver(dates, gSpotMode, $("gSess").value), gSpotMode, zoneOk); else $("gSpots").innerHTML = `<div class="empty">記録なし</div>`;
+  $("gTable").innerHTML = `<thead><tr><th>日付</th><th>Spot</th><th>Moving</th><th>Total</th></tr></thead><tbody>` +
+    (dates.length ? dates.slice().reverse().map((d,ri)=>{ const i=dates.length-1-ri; return `<tr><td>${jpDate(d)}</td>${ser.map(s=>`<td>${cell(...s.vals[i])}</td>`).join("")}</tr>`; }).join("") : `<tr><td colspan="4">記録なし</td></tr>`) + `</tbody>`;
+}
+
+/* ===== 設定 ===== */
+const MANUAL = "__manual__";
+function renderSettings(){
+  const sel = $("rosterSel"), names = db.roster || [];
+  const inRoster = names.includes(db.player);
+  sel.innerHTML = `<option value="">— 選択してください —</option>` + names.map(n=>`<option ${n===db.player?"selected":""}>${esc(n)}</option>`).join("") + `<option value="${MANUAL}" ${db.player && !inRoster?"selected":""}>(名簿にない → 手入力)</option>`;
+  $("rosterField").hidden = !names.length && !endpoint();
+  $("rosterMsg").textContent = names.length ? `名簿 ${names.length}名` : (endpoint() ? "「名簿を更新」を押してください" : "");
+  $("playerManual").value = db.player;
+  $("manualField").hidden = names.length > 0 && sel.value !== MANUAL;
+  $("endpoint").value = db.endpoint || FU.DEFAULT_ENDPOINT;
+}
+async function refreshRoster(quiet){
+  const ep = endpoint(); if(!ep) return;
+  if(!quiet) $("rosterMsg").textContent = "名簿を読み込み中…";
+  try{
+    const j = await apiGet(ep, {action:"roster"});
+    db.roster = (j.names||[]).map(normName).filter(Boolean); save();
+    if(tab==="settings") renderSettings();
+  }catch(e){ if(!quiet) $("rosterMsg").textContent = "名簿を読み込めませんでした:" + friendlyError(e); }
+}
+$("rosterSel").onchange = () => { $("manualField").hidden = $("rosterSel").value !== MANUAL; };
+$("rosterReload").onclick = () => refreshRoster(false);
+$("saveName").onclick = () => {
+  const sv = $("rosterSel").value;
+  const useManual = !db.roster.length || sv === MANUAL;
+  const name = normName(useManual ? $("playerManual").value : sv);
+  if(!name){ toast("名前を選択(入力)してください"); return; }
+  if(name !== db.player && Object.values(db.days).some(d=>d.reportedAt)) Object.values(db.days).forEach(d=>{ if(hasData(d)) d.reportedAt = 0; }); // 名前を変えたら再報告が必要
+  db.player = name; save(); renderAll(); toast(`「${name}」で保存しました`);
+};
+$("saveEp").onclick = () => { db.endpoint = $("endpoint").value.trim(); save(); toast("送信先URLを保存しました"); refreshRoster(false); };
+$("exportBtn").onclick = async () => { const t = JSON.stringify({player:db.player, days:db.days}); $("backup").value = t; const ok = await copy(t, $("backup")); $("backupMsg").textContent = ok ? "コピーしました。新しいスマホで貼り付けてください" : "テキスト欄を全選択してコピーしてください"; };
+$("importBtn").onclick = () => {
+  try{ const o = JSON.parse($("backup").value.trim()); if(!o || typeof o.days!=="object") throw 0;
+    migrate(o.days); let n=0; Object.entries(o.days).forEach(([k,v])=>{ if(/^\d{4}-\d{2}-\d{2}$/.test(k)){ db.days[k]=v; n++; } });
+    if(o.player && !db.player) db.player = normName(o.player);
+    save(); renderAll(); $("backupMsg").textContent = `${n}日分を読み込みました`; }
+  catch(e){ $("backupMsg").textContent = "形式が正しくありません。書き出したテキストをそのまま貼り付けてください。"; }
+};
+let wipeArm=false;
+$("wipeBtn").onclick = () => {
+  if(!wipeArm){ wipeArm=true; $("wipeBtn").textContent="もう一度押すと削除"; setTimeout(()=>{ wipeArm=false; $("wipeBtn").textContent="全データ削除"; },3000); return; }
+  db.days={}; save(); wipeArm=false; $("wipeBtn").textContent="全データ削除"; renderAll(); toast("すべての記録を削除しました");
+};
+
+/* ===== 画面切り替え ===== */
+function showTab(t){
+  tab = t;
+  ["record","stats","graph","settings"].forEach(k => $("v-"+k).hidden = k!==t);
+  $("ctrl").hidden = t==="settings";
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===t));
+  renderAll(); window.scrollTo(0,0);
+  if(t==="settings" && endpoint()) refreshRoster(true);
+}
+function renderAll(){
+  $("date").value = curDate;
+  const w = $("who"); w.textContent = db.player || "選手名未設定"; w.classList.toggle("unset", !db.player);
+  if(tab==="record") renderRecord(); else if(tab==="stats") renderStats(); else if(tab==="graph") renderGraph(); else renderSettings();
+}
+$("date").addEventListener("change", e => { if(e.target.value){ curDate = e.target.value; renderAll(); } });
+$("prevDay").onclick = () => { curDate = addDays(curDate,-1); renderAll(); };
+$("nextDay").onclick = () => { curDate = addDays(curDate,1); renderAll(); };
+document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{ curMode=b.dataset.mode; if(tab!=="record") showTab("record"); else renderRecord(); });
+document.querySelectorAll("#sessSeg button").forEach(b=>b.onclick=()=>{ curSess=b.dataset.sess; if(tab!=="record") showTab("record"); else renderRecord(); });
+document.querySelectorAll("#statSeg button").forEach(b=>b.onclick=()=>{ statMode=b.dataset.m; renderStats(); });
+document.querySelectorAll("#gSpotSeg button").forEach(b=>b.onclick=()=>{ gSpotMode=b.dataset.m; renderGraph(); });
+$("period").onchange = renderStats; $("statSess").onchange = renderStats;
+$("gPeriod").onchange = renderGraph; $("gSess").onchange = renderGraph; $("gZone").onchange = renderGraph;
+document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+$("who").onclick = () => showTab("settings");
+$("court").addEventListener("click", e => { const g=e.target.closest(".chip[data-id]"); if(g) openInput(g.dataset.id); });
+$("court").addEventListener("keydown", e => { const g=e.target.closest(".chip[data-id]"); if(g && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); openInput(g.dataset.id); } });
+$("reportBtn").onclick = openReport;
+$("hist").addEventListener("click", e => { const b=e.target.closest("button[data-d]"); if(b){ curDate=b.dataset.d; showTab("record"); } });
+$("notices").addEventListener("click", e => { const b=e.target.closest("button"); if(!b) return; if(b.dataset.go) showTab(b.dataset.go); else if(b.dataset.d){ curDate=b.dataset.d; renderAll(); window.scrollTo(0,0); } });
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(()=>{ if(tab==="graph") renderGraph(); },150); });
+document.addEventListener("visibilitychange", () => { if(!document.hidden && tab==="record") renderRecord(); });
+
+showTab("record");
+if(endpoint() && navigator.onLine) refreshRoster(true);
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
