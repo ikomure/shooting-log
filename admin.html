@@ -58,7 +58,32 @@ td.nm .pill{margin-left:6px}
 .panel .ph h2{margin:0;font-size:20px}
 .panel .ph .sp{flex:1}
 .loading{text-align:center;color:var(--muted);padding:40px}
+/* ランキング・本数評価 */
+.rankctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid2b h4{font-size:13.5px;margin:0 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.grid2b h4 .small{font-weight:500}
+.rk{display:grid;grid-template-columns:26px 6.6em 1fr 54px 62px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.rk.vol{grid-template-columns:26px 6.6em 1fr 50px 58px}
+.rk .no{font-family:var(--num);font-weight:700;font-size:15px;text-align:center;border-radius:999px;line-height:24px;height:24px}
+.rk .no.n1{background:#E9C46A;color:#4a3a00} .rk .no.n2{background:#CDD3DA;color:#2c333b} .rk .no.n3{background:#D9A577;color:#4a2a0c}
+.rk .who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .bar{position:relative;height:10px;background:#EEF0F3;border-radius:999px}
+.rk .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--ink)}
+.rk .bar i.hot{background:var(--hot)} .rk .bar i.warm{background:var(--warm)} .rk .bar i.cold{background:var(--cold)}
+.rk .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--muted);opacity:.8}
+.rk .val{font-family:var(--num);font-weight:700;font-size:16px;text-align:right}
+.rk .sub{font-family:var(--num);font-size:12px;color:var(--muted);text-align:right}
+.rk.ref{opacity:.6}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;text-align:center;white-space:nowrap}
+.tag.many{background:#DDEFE4;color:#1e5a37} .tag.mid{background:#EEF0F3;color:#4a5563} .tag.few{background:#F4DCDC;color:#7d2323} .tag.none{background:#F4DCDC;color:#7d2323;opacity:.75}
+.refh{font-size:12px;color:var(--muted);margin:10px 0 2px}
+#scatter{width:100%;max-width:820px;height:auto;display:block;margin:0 auto}
+#scatter text{font-family:"Noto Sans JP",sans-serif}
+.qkeys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:6px}
 @media (max-width:900px){
+  .grid2b{grid-template-columns:1fr}
+  .rankctl{grid-template-columns:repeat(2,minmax(0,1fr))}
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .grid2{grid-template-columns:1fr}
   .filters{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -102,6 +127,24 @@ td.nm .pill{margin-left:6px}
     </div>
 
     <div class="card" style="margin-bottom:14px">
+      <h3>成功率ランキング・本数評価 <span class="small" id="rankNote"></span></h3>
+      <div class="rankctl">
+        <div><label class="lab" for="rz">評価する種類</label><select id="rz"><option value="tot">合計</option><option value="3P">3P</option><option value="MID">2P</option><option value="FT">FT</option></select></div>
+        <div><label class="lab" for="minA">ランキング対象の最低本数</label><input type="number" id="minA" min="0" step="10" inputmode="numeric"></div>
+      </div>
+      <div class="grid2b">
+        <div><h4>成功率 上位 <span class="small" id="pctNote"></span></h4><div id="rankPct"></div><div id="rankRef"></div></div>
+        <div><h4>本数 <span class="small" id="volNote"></span></h4><div id="rankVol"></div></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
+      <h3>本数 × 成功率マップ <span class="small">点線=チーム平均(本数は名簿全員の平均)</span></h3>
+      <svg id="scatter" viewBox="0 0 640 300"></svg>
+      <div class="qkeys"><span>右上:本数も確率も平均以上</span><span>左上:確率は高いが本数不足</span><span>右下:本数は多いが確率に課題</span><span>左下:どちらも平均未満</span></div>
+    </div>
+
+    <div class="card" style="margin-bottom:14px">
       <h3>選手一覧 <span class="small">見出しクリックで並べ替え/行クリックで個人詳細</span></h3>
       <div class="tablewrap"><table class="t players" id="ptable"></table></div>
     </div>
@@ -135,6 +178,18 @@ const CFG_KEY = "fushotlog.admin";
 let cfg = (() => { try{ return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; }catch(e){ return {}; } })();
 let data = null;              // {roster, rows:[[player,date,sess,mode,spot,m,a]], reported:{"name|date":iso}}
 let sortKey = "att", sortAsc = false;
+let rankZone = "tot";
+let minAtt = (() => { try{ const v = localStorage.getItem(CFG_KEY+".minAtt"); return v===null ? 50 : Math.max(0, +v||0); }catch(e){ return 50; } })();
+const ZLAB = {tot:"合計", "3P":"3P", MID:"2P", FT:"FT"};
+// 本数評価の基準(チーム平均に対する比率)
+const VOL_HI = 1.2, VOL_LO = 0.8;
+function volTag(a, avg){
+  if(!a) return {c:"none", t:"記録なし"};
+  if(!avg) return {c:"mid", t:"標準"};
+  if(a >= avg*VOL_HI) return {c:"many", t:"多い"};
+  if(a <= avg*VOL_LO) return {c:"few", t:"少ない"};
+  return {c:"mid", t:"標準"};
+}
 const ZK = Object.keys(ZONES);          // ["3P","MID","FT"]
 const zoneOf = {}; SPOTS.forEach(s => zoneOf[s.id] = s.zone);
 
@@ -210,12 +265,15 @@ function render(){
     const [m,a] = total(per);
     return {n, days, m, a, z, last:lastRep[n]||"", inRoster: !roster.length || roster.includes(n)};
   });
+  const rosterStats = stats.filter(s => s.inRoster);
+  const avgTot = rosterStats.length ? rosterStats.reduce((t,s)=>t+s.a,0)/rosterStats.length : 0;
+  renderRanking(stats);
   const val = s => sortKey==="n" ? s.n : sortKey==="days" ? s.days : sortKey==="att" ? s.a : sortKey==="last" ? s.last
     : sortKey==="tot" ? (s.a ? s.m/s.a : -1) : (s.z[sortKey][1] ? s.z[sortKey][0]/s.z[sortKey][1] : -1);
   stats.sort((a,b) => { const x=val(a), y=val(b); const c = x<y?-1:x>y?1:0; return sortAsc ? c : -c; });
   const th = (key, lab) => `<th data-k="${key}" class="${sortKey===key?"sorted"+(sortAsc?" asc":""):""}">${lab}</th>`;
-  $("ptable").innerHTML = `<thead><tr>${th("n","選手")}${th("days","記録日数")}${th("att","本数")}${th("3P","3P")}${th("MID","2P")}${th("FT","FT")}${th("tot","合計")}${th("last","最終報告")}</tr></thead><tbody>` +
-    stats.map(s => `<tr data-n="${esc(s.n)}"><td class="nm">${esc(s.n)}${s.inRoster?"":`<span class="pill chg">名簿外</span>`}${repOn.has(s.n)?"":`<span class="pill no">未報告</span>`}</td><td>${s.days}</td><td class="num" style="font-weight:700">${s.a}</td>${pcCell("3P",...s.z["3P"])}${pcCell("MID",...s.z.MID)}${pcCell("FT",...s.z.FT)}${pcCell(null,s.m,s.a)}<td>${s.last?jpDate(s.last):"—"}</td></tr>`).join("") +
+  $("ptable").innerHTML = `<thead><tr>${th("n","選手")}${th("days","記録日数")}${th("att","本数")}<th style="cursor:default">本数評価</th>${th("3P","3P")}${th("MID","2P")}${th("FT","FT")}${th("tot","合計")}${th("last","最終報告")}</tr></thead><tbody>` +
+    stats.map(s => `<tr data-n="${esc(s.n)}"><td class="nm">${esc(s.n)}${s.inRoster?"":`<span class="pill chg">名簿外</span>`}${repOn.has(s.n)?"":`<span class="pill no">未報告</span>`}</td><td>${s.days}</td><td class="num" style="font-weight:700">${s.a}</td><td>${(t=>`<span class="tag ${t.c}">${t.t}</span>`)(volTag(s.a, avgTot))}</td>${pcCell("3P",...s.z["3P"])}${pcCell("MID",...s.z.MID)}${pcCell("FT",...s.z.FT)}${pcCell(null,s.m,s.a)}<td>${s.last?jpDate(s.last):"—"}</td></tr>`).join("") +
     `</tbody>`;
 
   // チームのコート
@@ -236,6 +294,79 @@ function render(){
   volChart($("teamVol"), dates,
     dates.map(d => rows.filter(r=>r[1]===d && r[2]==="練習").reduce((s,r)=>s+r[6],0)),
     dates.map(d => rows.filter(r=>r[1]===d && r[2]==="自主練").reduce((s,r)=>s+r[6],0)), ["練習","自主練"]);
+}
+
+/* ===== ランキング・本数評価 ===== */
+function renderRanking(stats){
+  const z = rankZone, zone = z==="tot" ? null : z;
+  const ma = s => z==="tot" ? [s.m, s.a] : s.z[z];
+  const pc = s => { const [m,a] = ma(s); return a ? m/a : 0; };
+  const members = stats.filter(s => s.inRoster);
+  const shooters = stats.filter(s => ma(s)[1] > 0);
+  // チーム成功率(選択種類)
+  const tM = shooters.reduce((t,s)=>t+ma(s)[0],0), tA = shooters.reduce((t,s)=>t+ma(s)[1],0);
+  const teamPc = tA ? tM/tA : 0;
+  const avgA = members.length ? members.reduce((t,s)=>t+ma(s)[1],0)/members.length : 0;
+  $("rankNote").textContent = `${$("sess").selectedOptions[0].text} ・ ${$("mode").value} ・ ${ZLAB[z]}`;
+
+  // --- 成功率ランキング ---
+  const cmp = (a,b) => pc(b)-pc(a) || ma(b)[1]-ma(a)[1];
+  const q = shooters.filter(s => ma(s)[1] >= minAtt).sort(cmp);
+  const ref = shooters.filter(s => ma(s)[1] < minAtt).sort(cmp);
+  const diff = s => { const d = (pc(s)-teamPc)*100; return (d>=0?"+":"") + d.toFixed(1); };
+  const pRow = (s, no, isRef) => {
+    const [m,a] = ma(s), st = zone ? state(zone,m,a) : "";
+    const cls = !isRef && no<=3 ? ` n${no}` : "";
+    return `<div class="rk${isRef?" ref":""}" data-n="${esc(s.n)}" style="cursor:pointer"><span class="no${cls}">${isRef?"–":no}</span><span class="who">${esc(s.n)}</span>`+
+      `<span class="bar"><i class="${st}" style="width:${(pc(s)*100).toFixed(1)}%"></i>${tA?`<b style="left:${(teamPc*100).toFixed(1)}%"></b>`:""}</span>`+
+      `<span class="val">${pctStr(m,a)}</span><span class="sub">${m}/${a}<br>${tA?diff(s)+"pt":""}</span></div>`;
+  };
+  let no = 0, prev = null;
+  $("rankPct").innerHTML = q.length ? q.map((s,i) => { const k = Math.round(pc(s)*1000); if(k!==prev){ no = i+1; prev = k; } return pRow(s, no, false); }).join("")
+    : `<p class="small">最低本数(${minAtt}本)に届いた選手がいません。期間を広げるか、最低本数を下げてください。</p>`;
+  $("rankRef").innerHTML = ref.length ? `<div class="refh">参考(${minAtt}本未満のため順位外)</div>` + ref.map(s => pRow(s, 0, true)).join("") : "";
+  $("pctNote").textContent = tA ? `チーム ${pctStr(tM,tA)}(縦線)・ ${minAtt}本以上が対象` : "";
+
+  // --- 本数ランキング ---
+  const vlist = members.length ? members.slice() : stats.slice();
+  vlist.sort((a,b) => ma(b)[1]-ma(a)[1] || a.n.localeCompare(b.n, "ja"));
+  const maxA = Math.max(1, ...vlist.map(s=>ma(s)[1]));
+  let vno = 0, vprev = null;
+  $("rankVol").innerHTML = vlist.map((s,i) => {
+    const a = ma(s)[1], t = volTag(a, avgA);
+    if(a!==vprev){ vno = i+1; vprev = a; }
+    return `<div class="rk vol" data-n="${esc(s.n)}" style="cursor:pointer"><span class="no${a && vno<=3?" n"+vno:""}">${a?vno:"–"}</span><span class="who">${esc(s.n)}</span>`+
+      `<span class="bar"><i style="width:${(a/maxA*100).toFixed(1)}%;background:var(--s-spot)"></i><b style="left:${(avgA/maxA*100).toFixed(1)}%"></b></span>`+
+      `<span class="val">${a}</span><span><span class="tag ${t.c}">${t.t}</span></span></div>`;
+  }).join("");
+  $("volNote").textContent = `平均 ${avgA.toFixed(0)}本(縦線)・ 平均の${VOL_HI*100}%以上=多い/${VOL_LO*100}%以下=少ない`;
+
+  drawScatter(shooters, ma, teamPc, avgA, zone);
+}
+
+function drawScatter(list, ma, teamPc, avgA, zone){
+  const svg = $("scatter"), W = 640, H = 300, L = 48, R = 18, T = 16, B = 40;
+  if(!list.length){ svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="var(--muted)">この期間の記録はありません</text>`; return; }
+  const xs = list.map(s=>ma(s)[1]), ys = list.map(s=>ma(s)[0]/ma(s)[1]*100);
+  const xMax = Math.max(10, Math.ceil(Math.max(...xs, avgA)*1.1/10)*10);
+  let yMin = Math.max(0, Math.floor((Math.min(...ys, teamPc*100)-5)/10)*10), yMax = Math.min(100, Math.ceil((Math.max(...ys, teamPc*100)+5)/10)*10);
+  if(yMax-yMin < 20){ yMin = Math.max(0, yMin-10); yMax = Math.min(100, yMax+10); }
+  const X = v => L + v/xMax*(W-L-R), Y = v => T + (yMax-v)/(yMax-yMin)*(H-T-B);
+  let g = "";
+  for(let y=yMin; y<=yMax; y+=10) g += `<line x1="${L}" x2="${W-R}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(y)+4}" text-anchor="end" font-size="11" fill="var(--muted)">${y}%</text>`;
+  const step = [10,20,25,50,100,200,250,500,1000,2000,5000].find(v => xMax/v <= 8) || 10000;
+  for(let x=0; x<=xMax; x+=step) g += `<text x="${X(x)}" y="${H-B+16}" text-anchor="middle" font-size="11" fill="var(--muted)">${x}</text>`;
+  g += `<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle" font-size="12" fill="var(--muted)">本数</text>`;
+  g += `<line x1="${X(avgA)}" x2="${X(avgA)}" y1="${T}" y2="${H-B}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+  g += `<line x1="${L}" x2="${W-R}" y1="${Y(teamPc*100)}" y2="${Y(teamPc*100)}" stroke="var(--muted)" stroke-dasharray="4 4"/>`;
+  list.forEach((s,i) => {
+    const [m,a] = ma(s), st = zone ? state(zone,m,a) : "";
+    const col = st==="hot" ? "var(--hot)" : st==="cold" ? "var(--cold)" : st==="warm" ? "var(--warm)" : "var(--ink)";
+    const cx = X(a), cy = Y(ys[i]), right = cx > W-110;
+    g += `<g data-n="${esc(s.n)}" style="cursor:pointer"><title>${esc(s.n)} ${pctStr(m,a)}(${m}/${a})</title><circle cx="${cx}" cy="${cy}" r="5.5" fill="${col}" stroke="#fff" stroke-width="1.5"/>`+
+         `<text x="${cx + (right?-8:8)}" y="${cy+4}" text-anchor="${right?"end":"start"}" font-size="11.5" fill="var(--ink)">${esc(s.n)}</text></g>`;
+  });
+  svg.innerHTML = g;
 }
 
 /* ===== 個人詳細 ===== */
@@ -291,6 +422,11 @@ function downloadCSV(){
 
 /* ===== イベント ===== */
 $("base").value = todayStr();
+$("minA").value = minAtt;
+$("rz").addEventListener("change", () => { rankZone = $("rz").value; data && render(); });
+$("minA").addEventListener("change", () => { minAtt = Math.max(0, Math.round(+$("minA").value || 0)); $("minA").value = minAtt;
+  try{ localStorage.setItem(CFG_KEY+".minAtt", String(minAtt)); }catch(e){} data && render(); });
+["rankPct","rankRef","rankVol","scatter"].forEach(id => $(id).addEventListener("click", e => { const el = e.target.closest("[data-n]"); if(el) openPlayer(el.dataset.n); }));
 ["base","period","sess","mode"].forEach(id => $(id).addEventListener("change", () => data && render()));
 $("ptable").addEventListener("click", e => {
   const h = e.target.closest("th[data-k]");
