@@ -107,10 +107,7 @@ pre.report{background:#F5F6F8;border-radius:10px;padding:10px 12px;font-size:12.
       <input type="date" id="date" aria-label="日付">
       <button id="nextDay" aria-label="次の日">›</button>
     </div>
-    <div class="segs">
-      <div class="seg orange" id="sessSeg"><button data-sess="練習">練習</button><button data-sess="自主練">自主練</button></div>
-      <div class="seg" id="modeSeg"><button class="en" data-mode="Spot">SPOT</button><button class="en" data-mode="Moving">MOVING</button></div>
-    </div>
+    <div class="seg" id="modeSeg"><button class="en" data-mode="Spot">SPOT</button><button class="en" data-mode="Moving">MOVING</button></div>
   </div>
 </div>
 
@@ -130,9 +127,9 @@ pre.report{background:#F5F6F8;border-radius:10px;padding:10px 12px;font-size:12.
 
   <!-- 集計 -->
   <section id="v-stats" hidden>
-    <div class="row2">
+    <div style="margin-bottom:10px">
       <select id="period" aria-label="期間"><option value="day">選択日のみ</option><option value="7" selected>直近7日</option><option value="30">直近30日</option><option value="all">全期間</option></select>
-      <select id="statSess" aria-label="区分"><option value="all">練習+自主練</option><option value="練習">練習のみ</option><option value="自主練">自主練のみ</option></select>
+      <input type="hidden" id="statSess" value="all">
     </div>
     <div class="seg" id="statSeg" style="margin-bottom:10px"><button class="en" data-m="Spot">SPOT</button><button class="en" data-m="Moving">MOVING</button><button class="en" data-m="Total">TOTAL</button></div>
     <div class="tally" id="statTally"></div>
@@ -144,9 +141,9 @@ pre.report{background:#F5F6F8;border-radius:10px;padding:10px 12px;font-size:12.
 
   <!-- グラフ -->
   <section id="v-graph" hidden>
-    <div class="row3">
+    <div class="row2">
       <select id="gPeriod" aria-label="期間"><option value="7">7日</option><option value="14" selected>14日</option><option value="30">30日</option><option value="all">全期間</option></select>
-      <select id="gSess" aria-label="区分"><option value="all">両方</option><option value="練習">練習</option><option value="自主練">自主練</option></select>
+      <input type="hidden" id="gSess" value="all">
       <select id="gZone" aria-label="ゾーン"><option value="ALL">全ゾーン</option><option value="3P">3P</option><option value="MID">2P</option><option value="FT">FT</option></select>
     </div>
     <div class="card hero" id="gHero"></div>
@@ -233,6 +230,8 @@ function migrate(days){
   Object.values(days||{}).forEach(d => {
     if(d.Spot || d.Moving){ d["練習"] = {Spot:d.Spot||{}, Moving:d.Moving||{}}; delete d.Spot; delete d.Moving; }
     SESS.forEach(k => { if(!d[k]) d[k] = {Spot:{}, Moving:{}}; MODES.forEach(md=>{ if(!d[k][md]) d[k][md]={}; }); });
+    // 区分(練習/自主練)は廃止:自主練の数字は練習側に合算して1つにまとめる
+    MODES.forEach(md => { Object.entries(d["自主練"][md]).forEach(([id,[m,a]]) => { const v = d["練習"][md][id] || [0,0]; d["練習"][md][id] = [v[0]+m, v[1]+a]; }); d["自主練"][md] = {}; });
     if(d.updatedAt==null) d.updatedAt = 0; if(d.reportedAt==null) d.reportedAt = 0;
   });
   return days;
@@ -268,7 +267,6 @@ function tallyHTML(P, on){
 /* ===== 記録 ===== */
 function renderRecord(){
   document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode===curMode));
-  document.querySelectorAll("#sessSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.sess===curSess));
   const d = db.days[curDate];
   const vals = {}; spotsFor(curMode).forEach(s => { const v=get(curDate,curSess,curMode,s.id); if(v) vals[s.id]=v; });
   drawCourt($("court"), vals, curMode, true);
@@ -298,7 +296,7 @@ function openInput(id){
   const v = get(curDate, curSess, curMode, id) || [0,0];
   let m=v[0], a=v[1];
   $("layer").innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
-    <div><h3 id="sh-t">${s.name}</h3><div class="sub">${jpDate(curDate)} ・ ${curSess} ・ ${curMode} ・ ${ZONES[s.zone].label}</div></div>
+    <div><h3 id="sh-t">${s.name}</h3><div class="sub">${jpDate(curDate)} ・ ${curMode} ・ ${ZONES[s.zone].label}</div></div>
     <div class="bigv"><span class="frac" id="bf"></span><span class="pct" id="bp"></span></div>
     <div class="quick"><button class="make" id="qMake">成功 +1</button><button class="miss" id="qMiss">失敗 +1</button></div>
     <div class="counter">
@@ -338,24 +336,19 @@ function reportPayload(ds){
 }
 function reportText(ds){
   const lines = [`【シューティング報告】`, `選手:${db.player||"(未設定)"}`, `日付:${ds} ${jpDate(ds).slice(-3)}`];
-  const used = SESS.filter(k => total(sumOver([ds],"Total",k))[1]);
-  if(!used.length) lines.push("", "(記録なし:この日の報告を取り消します)");
-  used.forEach(k => {
-    lines.push(``, `【${k}】`);
-    [...MODES,"Total"].forEach(md => {
-      const per = sumOver([ds], md, k); const [m,a]=total(per); if(!a) return;
-      lines.push(`■${md} ${m}/${a} (${pctStr(m,a)})`);
-      if(md!=="Total") spotsFor(md).forEach(s=>{ const [x,y]=per[s.id]; if(y) lines.push(`  ${s.name} ${x}/${y} (${pctStr(x,y)})`); });
-      else Object.keys(ZONES).forEach(z=>{ const [x,y]=total(per,s=>s.zone===z); if(y) lines.push(`  ${ZONES[z].label} ${x}/${y} (${pctStr(x,y)})`); });
-    });
+  if(!total(sumOver([ds],"Total","all"))[1]){ lines.push("", "(記録なし:この日の報告を取り消します)"); return lines.join("\n"); }
+  [...MODES,"Total"].forEach(md => {
+    const per = sumOver([ds], md, "all"); const [m,a]=total(per); if(!a) return;
+    lines.push(``, `■${md} ${m}/${a} (${pctStr(m,a)})`);
+    if(md!=="Total") spotsFor(md).forEach(s=>{ const [x,y]=per[s.id]; if(y) lines.push(`  ${s.name} ${x}/${y} (${pctStr(x,y)})`); });
+    else Object.keys(ZONES).forEach(z=>{ const [x,y]=total(per,s=>s.zone===z); if(y) lines.push(`  ${ZONES[z].label} ${x}/${y} (${pctStr(x,y)})`); });
   });
-  if(used.length > 1){ const [m,a]=total(sumOver([ds],"Total","all")); lines.push(``, `【練習+自主練 合計】${m}/${a} (${pctStr(m,a)})`); }
   return lines.join("\n");
 }
 function openReport(){
   const ds = curDate, ep = endpoint();
   $("layer").innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rp-t">
-    <div><h3 id="rp-t">管理者に報告</h3><div class="sub">${jpDate(ds)} の練習・自主練をまとめて送信します</div></div>
+    <div><h3 id="rp-t">管理者に報告</h3><div class="sub">${jpDate(ds)} の記録を送信します</div></div>
     <div class="sub">選手名:<b style="color:var(--ink)">${db.player?esc(db.player):"未設定"}</b>${db.player?"":` <button class="btn" id="rpGo" style="padding:4px 10px">設定で選ぶ</button>`}</div>
     <pre class="report" id="rpText"></pre>
     <div class="sendstate" id="rpState" hidden></div>
@@ -518,11 +511,10 @@ $("date").addEventListener("change", e => { if(e.target.value){ curDate = e.targ
 $("prevDay").onclick = () => { curDate = addDays(curDate,-1); renderAll(); };
 $("nextDay").onclick = () => { curDate = addDays(curDate,1); renderAll(); };
 document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>{ curMode=b.dataset.mode; if(tab!=="record") showTab("record"); else renderRecord(); });
-document.querySelectorAll("#sessSeg button").forEach(b=>b.onclick=()=>{ curSess=b.dataset.sess; if(tab!=="record") showTab("record"); else renderRecord(); });
 document.querySelectorAll("#statSeg button").forEach(b=>b.onclick=()=>{ statMode=b.dataset.m; renderStats(); });
 document.querySelectorAll("#gSpotSeg button").forEach(b=>b.onclick=()=>{ gSpotMode=b.dataset.m; renderGraph(); });
-$("period").onchange = renderStats; $("statSess").onchange = renderStats;
-$("gPeriod").onchange = renderGraph; $("gSess").onchange = renderGraph; $("gZone").onchange = renderGraph;
+$("period").onchange = renderStats;
+$("gPeriod").onchange = renderGraph; $("gZone").onchange = renderGraph;
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 $("who").onclick = () => showTab("settings");
 $("court").addEventListener("click", e => { const g=e.target.closest(".chip[data-id]"); if(g) openInput(g.dataset.id); });

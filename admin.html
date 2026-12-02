@@ -20,7 +20,7 @@ header .sp{flex:1}
 header .btn{background:transparent;color:#fff;border-color:#3a4554;padding:7px 12px;font-size:13px}
 #updated{font-size:12px;color:#aab3bf}
 .wrap{max-width:1180px;margin:0 auto;padding:16px 20px 40px}
-.filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
 .kpi .k{font-size:12px;color:var(--muted);font-weight:700}
@@ -113,9 +113,8 @@ td.nm .pill{margin-left:6px}
 
   <section id="main" hidden>
     <div class="filters">
-      <div><label class="lab" for="base">基準日</label><input type="date" id="base"></div>
+      <div><label class="lab" for="base">基準日 <span style="font-weight:400">(正午までは前日)</span></label><input type="date" id="base"></div>
       <div><label class="lab" for="period">期間</label><select id="period"><option value="1">基準日のみ</option><option value="7" selected>直近7日</option><option value="14">直近14日</option><option value="30">直近30日</option><option value="all">全期間</option></select></div>
-      <div><label class="lab" for="sess">区分</label><select id="sess"><option value="all">練習+自主練</option><option value="練習">練習のみ</option><option value="自主練">自主練のみ</option></select></div>
       <div><label class="lab" for="mode">モード</label><select id="mode"><option value="Total">Total</option><option value="Spot">Spot</option><option value="Moving">Moving</option></select></div>
     </div>
 
@@ -157,8 +156,8 @@ td.nm .pill{margin-left:6px}
         <div class="card"><h3>チーム成功率の推移</h3>
           <div class="keys"><span><i class="sw" style="background:var(--ink)"></i>Total</span><span><i class="sw" style="background:var(--s-spot)"></i>3P</span><span><i class="sw" style="background:var(--s-move)"></i>2P</span><span><i class="sw" style="background:var(--hot)"></i>FT</span></div>
           <div class="chart" id="teamTrend"></div></div>
-        <div class="card"><h3>チーム本数(練習 / 自主練)</h3>
-          <div class="keys"><span><i class="sw" style="background:var(--s-spot)"></i>練習</span><span><i class="sw" style="background:var(--s-move)"></i>自主練</span></div>
+        <div class="card"><h3>チーム本数(Spot / Moving)</h3>
+          <div class="keys"><span><i class="sw" style="background:var(--s-spot)"></i>Spot</span><span><i class="sw" style="background:var(--s-move)"></i>Moving</span></div>
           <div class="chart" id="teamVol"></div></div>
       </div>
     </div>
@@ -171,12 +170,12 @@ td.nm .pill{margin-left:6px}
 <script>
 (() => {
 "use strict";
-const {SPOTS, ZONES, SESS, todayStr, addDays, jpDate, shortDate, pctStr, state, esc, emptyPer, total,
+const {SPOTS, ZONES, todayStr, addDays, jpDate, shortDate, pctStr, state, esc, emptyPer, total,
        apiGet, friendlyError, toast, drawCourt, legendHTML, trendChart, volChart, spotBars} = FU;
 const $ = id => document.getElementById(id);
 const CFG_KEY = "fushotlog.admin";
 let cfg = (() => { try{ return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; }catch(e){ return {}; } })();
-let data = null;              // {roster, rows:[[player,date,sess,mode,spot,m,a]], reported:{"name|date":iso}}
+let data = null;              // {roster, rows:[[player,date,sess,mode,spot,m,a]], reported:{"name|date":iso}}  ※sess(練習/自主練)は区別せず合算
 let sortKey = "att", sortAsc = false;
 let rankZone = "tot";
 let minAtt = (() => { try{ const v = localStorage.getItem(CFG_KEY+".minAtt"); return v===null ? 50 : Math.max(0, +v||0); }catch(e){ return 50; } })();
@@ -216,8 +215,8 @@ function range(){
   return {base, from, to:base};
 }
 function filtered(){
-  const {from, to} = range(), ss = $("sess").value, md = $("mode").value;
-  return data.rows.filter(r => r[1]>=from && r[1]<=to && (ss==="all"||r[2]===ss) && (md==="Total"||r[3]===md));
+  const {from, to} = range(), md = $("mode").value;
+  return data.rows.filter(r => r[1]>=from && r[1]<=to && (md==="Total"||r[3]===md));
 }
 function perOf(rows){ const p = emptyPer(); rows.forEach(r => { if(p[r[4]]){ p[r[4]][0]+=r[5]; p[r[4]][1]+=r[6]; } }); return p; }
 const zTot = (per, z) => total(per, s => s.zone===z);
@@ -239,7 +238,7 @@ function render(){
   const players = allPlayers();
   const roster = data.roster || [];
 
-  // 基準日の報告状況(区分・モードの絞り込みに関係なく「報告したか」で判定)
+  // 基準日の報告状況(モードの絞り込みに関係なく「報告したか」で判定)
   const repOn = new Set(Object.keys(data.reported).filter(k => k.endsWith("|"+base)).map(k => k.split("|")[0]));
   const lastRep = {}; Object.keys(data.reported).forEach(k => { const [n,d] = k.split("|"); if(d<=base && (!lastRep[n] || lastRep[n]<d)) lastRep[n]=d; });
   const unrep = (roster.length ? roster : players).filter(n => !repOn.has(n));
@@ -280,7 +279,7 @@ function render(){
   const vals = {}; SPOTS.forEach(s => { if(tp[s.id][1]) vals[s.id] = tp[s.id]; });
   drawCourt($("teamCourt"), vals, $("mode").value==="Moving" ? "Moving" : "Spot", false);
   $("legend").innerHTML = legendHTML();
-  $("courtNote").textContent = `${$("sess").selectedOptions[0].text} ・ ${$("mode").value}`;
+  $("courtNote").textContent = $("mode").value;
 
   // チーム推移
   const dates = [...new Set(rows.map(r=>r[1]))].sort();
@@ -292,8 +291,8 @@ function render(){
     {key:"FT", color:"var(--hot)", vals:dates.map(d=>zTot(byDate[d],"FT"))},
   ], {empty:"この期間の記録はありません"});
   volChart($("teamVol"), dates,
-    dates.map(d => rows.filter(r=>r[1]===d && r[2]==="練習").reduce((s,r)=>s+r[6],0)),
-    dates.map(d => rows.filter(r=>r[1]===d && r[2]==="自主練").reduce((s,r)=>s+r[6],0)), ["練習","自主練"]);
+    dates.map(d => rows.filter(r=>r[1]===d && r[3]==="Spot").reduce((s,r)=>s+r[6],0)),
+    dates.map(d => rows.filter(r=>r[1]===d && r[3]==="Moving").reduce((s,r)=>s+r[6],0)), ["Spot","Moving"]);
 }
 
 /* ===== ランキング・本数評価 ===== */
@@ -307,7 +306,7 @@ function renderRanking(stats){
   const tM = shooters.reduce((t,s)=>t+ma(s)[0],0), tA = shooters.reduce((t,s)=>t+ma(s)[1],0);
   const teamPc = tA ? tM/tA : 0;
   const avgA = members.length ? members.reduce((t,s)=>t+ma(s)[1],0)/members.length : 0;
-  $("rankNote").textContent = `${$("sess").selectedOptions[0].text} ・ ${$("mode").value} ・ ${ZLAB[z]}`;
+  $("rankNote").textContent = `${$("mode").value} ・ ${ZLAB[z]}`;
 
   // --- 成功率ランキング ---
   const cmp = (a,b) => pc(b)-pc(a) || ma(b)[1]-ma(a)[1];
@@ -375,7 +374,7 @@ function openPlayer(name){
   const per = perOf(rowsAll);
   const dates = [...new Set(rowsAll.map(r=>r[1]))].sort();
   $("layer").innerHTML = `<div class="scrim" id="scrim"><div class="panel">
-    <div class="ph"><h2>${esc(name)}</h2><span class="small">${$("sess").selectedOptions[0].text} ・ ${$("mode").value} ・ ${dates.length}日</span><span class="sp"></span><button class="btn" id="pClose">閉じる</button></div>
+    <div class="ph"><h2>${esc(name)}</h2><span class="small">${$("mode").value} ・ ${dates.length}日</span><span class="sp"></span><button class="btn" id="pClose">閉じる</button></div>
     <div class="kpis">${["3P","MID","FT"].map(z=>{ const [m,a]=zTot(per,z); return `<div class="kpi ${a?state(z,m,a):""}"><div class="k">${ZONES[z].name}</div><div class="v">${pctStr(m,a)}</div><div class="s">${m}/${a}本</div></div>`; }).join("")}
       ${(()=>{ const [m,a]=total(per); return `<div class="kpi"><div class="k">合計</div><div class="v">${pctStr(m,a)}</div><div class="s">${m}/${a}本</div></div>`; })()}
       ${["Spot","Moving"].map(md=>{ const [m,a]=total(perOf(rowsAll.filter(r=>r[3]===md))); return `<div class="kpi"><div class="k">${md}</div><div class="v">${pctStr(m,a)}</div><div class="s">${m}/${a}本</div></div>`; }).join("")}</div>
@@ -412,8 +411,8 @@ document.addEventListener("keydown", e => { if(e.key==="Escape") closeLayer(); }
 function downloadCSV(){
   if(!data) return;
   const spotName = {}; SPOTS.forEach(s => spotName[s.id] = s.name);
-  const lines = [["選手","日付","区分","モード","スポット","ゾーン","成功","本数","成功率"].join(",")];
-  filtered().forEach(r => lines.push([r[0],r[1],r[2],r[3],spotName[r[4]]||r[4],ZONES[zoneOf[r[4]]]?.label||"",r[5],r[6],(r[6]?(r[5]/r[6]*100).toFixed(1):"")].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")));
+  const lines = [["選手","日付","モード","スポット","ゾーン","成功","本数","成功率"].join(",")];
+  filtered().forEach(r => lines.push([r[0],r[1],r[3],spotName[r[4]]||r[4],ZONES[zoneOf[r[4]]]?.label||"",r[5],r[6],(r[6]?(r[5]/r[6]*100).toFixed(1):"")].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")));
   const blob = new Blob(["﻿"+lines.join("\r\n")], {type:"text/csv"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
   const {from, to} = range(); a.download = `shooting_${from==="0000-00-00"?"all":from}_${to}.csv`; a.click();
@@ -421,13 +420,13 @@ function downloadCSV(){
 }
 
 /* ===== イベント ===== */
-$("base").value = todayStr();
+$("base").value = new Date().getHours() < 12 ? addDays(todayStr(), -1) : todayStr();   // 正午までは前日を表示
 $("minA").value = minAtt;
 $("rz").addEventListener("change", () => { rankZone = $("rz").value; data && render(); });
 $("minA").addEventListener("change", () => { minAtt = Math.max(0, Math.round(+$("minA").value || 0)); $("minA").value = minAtt;
   try{ localStorage.setItem(CFG_KEY+".minAtt", String(minAtt)); }catch(e){} data && render(); });
 ["rankPct","rankRef","rankVol","scatter"].forEach(id => $(id).addEventListener("click", e => { const el = e.target.closest("[data-n]"); if(el) openPlayer(el.dataset.n); }));
-["base","period","sess","mode"].forEach(id => $(id).addEventListener("change", () => data && render()));
+["base","period","mode"].forEach(id => $(id).addEventListener("change", () => data && render()));
 $("ptable").addEventListener("click", e => {
   const h = e.target.closest("th[data-k]");
   if(h){ const k=h.dataset.k; if(sortKey===k) sortAsc=!sortAsc; else { sortKey=k; sortAsc = k==="n"; } render(); return; }
